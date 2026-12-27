@@ -1,4 +1,4 @@
-﻿# Starts FreeShow, sets up the connection to the SpeechTranslator server inside it and exits.
+﻿# Starts FreeShow, sets up the connection to the OpenPew server inside it and exits.
 # Started by "FreeShow mit Uebersetzung.bat".
 param([int]$Port = 9222)
 $ErrorActionPreference = "Stop"

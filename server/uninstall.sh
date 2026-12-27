@@ -29,7 +29,8 @@ esac
 [ "$(id -u)" = 0 ] || die "Please run with sudo: sudo bash uninstall.sh"
 
 # The service knows which folder was actually used for the installation
-INSTALL_DIR="$(sed -n 's/^WorkingDirectory=//p' /etc/systemd/system/speechtranslator.service 2>/dev/null || true)"
+# ("speechtranslator" is the name from before the project was renamed)
+INSTALL_DIR="$(sed -n 's/^WorkingDirectory=//p' /etc/systemd/system/openpew.service /etc/systemd/system/speechtranslator.service 2>/dev/null | head -1 || true)"
 if [ -z "$INSTALL_DIR" ] || [ ! -f "$INSTALL_DIR/app/main.py" ]; then INSTALL_DIR="$DIR"; fi
 # Protection against wrong paths: only continue if our program is really there
 [ -f "$INSTALL_DIR/app/freeshow.py" ] || die "No installation found. Please run uninstall.sh in the server folder."
@@ -46,28 +47,30 @@ COPIED=false
 if installed_by_setup copied || { [ "$INSTALL_DIR" = /opt/speechtranslator ] && [ "$DIR" != "$INSTALL_DIR" ]; }; then COPIED=true; fi
 
 step "This will be removed"
-echo "  - the services speechtranslator and libretranslate"
+echo "  - the services openpew and libretranslate"
 echo "  - settings and the key for FreeShow ($INSTALL_DIR/.env)"
-echo "  - languages chosen on the admin page and all statistics (/var/lib/speechtranslator)"
+echo "  - languages chosen on the admin page and all statistics (/var/lib/openpew)"
 echo "  - installed packages and language models in $INSTALL_DIR (.venv, .libretranslate)"
 if $COPIED; then echo "  - the program itself in $INSTALL_DIR"; fi
 echo "  - leftovers of an earlier installation in /opt"
-[ ! -f /etc/caddy/speechtranslator.caddy ] || echo "  - the domain entry in Caddy"
+[ "$(ls /etc/caddy/openpew.caddy /etc/caddy/speechtranslator.caddy 2>/dev/null)" = "" ] || echo "  - the domain entry in Caddy"
 case "$MODE" in
 	all) echo "  - Ollama with ALL models and Caddy, even if other programs use them" ;;
 	ask) confirm "Continue?" || exit 0 ;;
 esac
 
 step "Removing services"
+systemctl disable -q --now openpew 2>/dev/null || true
 systemctl disable -q --now speechtranslator 2>/dev/null || true
 systemctl disable -q --now libretranslate 2>/dev/null || true
-rm -f /etc/systemd/system/speechtranslator.service /etc/systemd/system/libretranslate.service
+rm -f /etc/systemd/system/openpew.service /etc/systemd/system/speechtranslator.service /etc/systemd/system/libretranslate.service
 systemctl daemon-reload
 
-if [ -f /etc/caddy/speechtranslator.caddy ]; then
+if [ -f /etc/caddy/openpew.caddy ] || [ -f /etc/caddy/speechtranslator.caddy ]; then
 	step "Removing the domain from Caddy"
+	rm -f /etc/caddy/openpew.caddy /etc/caddy/Caddyfile.before-openpew
 	rm -f /etc/caddy/speechtranslator.caddy /etc/caddy/Caddyfile.before-speechtranslator /etc/caddy/Caddyfile.vor-speechtranslator
-	sed -i '\|^import /etc/caddy/speechtranslator.caddy$|d' /etc/caddy/Caddyfile
+	sed -i -E '\#^import /etc/caddy/(openpew|speechtranslator)\.caddy$#d' /etc/caddy/Caddyfile
 	systemctl reload caddy 2>/dev/null || warn "Caddy could not be reloaded."
 	if dpkg -s caddy >/dev/null 2>&1; then
 		if installed_by_setup caddy; then hint="was installed by setup.sh"; else hint="may have been there before"; fi
@@ -122,8 +125,8 @@ if $COPIED; then
 	cd /
 	rmdir --ignore-fail-on-non-empty "$INSTALL_DIR"  # your own files in it are kept
 fi
-rm -rf /opt/libretranslate /var/lib/libretranslate /var/lib/speechtranslator
-for user in speechtranslator libretranslate; do
+rm -rf /opt/libretranslate /var/lib/libretranslate /var/lib/openpew /var/lib/speechtranslator
+for user in openpew speechtranslator libretranslate; do
 	if id "$user" >/dev/null 2>&1; then userdel "$user" || true; fi
 done
 

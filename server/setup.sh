@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Sets up SpeechTranslator on a Linux server (Debian or Ubuntu with systemd).
-# Installs to /opt/speechtranslator or a folder of your choice. If you choose the folder that contains
+# Sets up OpenPew on a Linux server (Debian or Ubuntu with systemd).
+# Installs to /opt/openpew or a folder of your choice. If you choose the folder that contains
 # setup.sh, nothing is copied and it runs directly from there. To remove it: sudo bash uninstall.sh
 # Can be run again at any time, the settings in .env are kept.
+# An installation from before the project was renamed (service "speechtranslator") is taken over.
 #
 #   sudo bash setup.sh                                  asks for everything it needs
 #   sudo bash setup.sh --domain translate.example.com
@@ -14,11 +15,11 @@ set -euo pipefail
 umask 022
 
 SOURCE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-DEFAULT_DIR=/opt/speechtranslator
+DEFAULT_DIR=/opt/openpew
 LIBRETRANSLATE_PORT=5055
 LIBRETRANSLATE_VERSION=1.11.0
-CADDY_SITE=/etc/caddy/speechtranslator.caddy
-DATA_DIR=/var/lib/speechtranslator  # changes from the admin page and statistics, created by systemd
+CADDY_SITE=/etc/caddy/openpew.caddy
+DATA_DIR=/var/lib/openpew  # changes from the admin page and statistics, created by systemd
 
 DIR="" DOMAIN="" LOCAL=false TRANSLATOR="" MODEL="" PORT="" YES=false NEW_PASSWORD=false
 
@@ -57,10 +58,17 @@ command -v systemctl >/dev/null || die "This script needs systemd."
 # ---------- Folder ----------
 
 # Where does the service run so far? That folder becomes the suggestion.
-OLD_DIR="$(sed -n 's/^WorkingDirectory=//p' /etc/systemd/system/speechtranslator.service 2>/dev/null || true)"
+OLD_NAME=false  # true while the service from before the renaming is still installed
+SERVICE_FILE=/etc/systemd/system/openpew.service
+if [ -f /etc/systemd/system/speechtranslator.service ]; then
+	OLD_NAME=true
+	SERVICE_FILE=/etc/systemd/system/speechtranslator.service
+fi
+OLD_DIR="$(sed -n 's/^WorkingDirectory=//p' "$SERVICE_FILE" 2>/dev/null || true)"
 [ -f "$OLD_DIR/app/freeshow.py" ] || OLD_DIR=""
 if [ -z "$DIR" ]; then
 	DIR="${OLD_DIR:-$DEFAULT_DIR}"
+	[ "$DIR" != /opt/speechtranslator ] || DIR="$DEFAULT_DIR"
 	if ! $YES; then
 		read -rp "Install to which folder? [$DIR]: " answer
 		DIR="${answer:-$DIR}"
@@ -72,7 +80,7 @@ DIR="$(realpath -m "$DIR")"
 [[ "$DIR" =~ ^/[a-zA-Z0-9._-]+/[a-zA-Z0-9/._-]+$ ]] || die "Unsuitable folder: $DIR (at least two levels, no spaces or special characters)"
 if [ -e "$DIR" ] && [ ! -f "$DIR/app/freeshow.py" ]; then
 	[ -d "$DIR" ] || die "$DIR is not a folder."
-	[ -z "$(ls -A "$DIR")" ] || die "$DIR is not empty. Please choose a new or empty folder, e.g. $DIR/speechtranslator"
+	[ -z "$(ls -A "$DIR")" ] || die "$DIR is not empty. Please choose a new or empty folder, e.g. $DIR/openpew"
 fi
 
 STATE="$DIR/.installed"  # remembers for uninstall.sh what was installed
@@ -83,7 +91,7 @@ existing="$DIR"
 while [ ! -e "$existing" ]; do existing="$(dirname "$existing")"; done
 OWNER="$(stat -c %U "$existing")"
 RUN_USER="$OWNER"
-[ "$OWNER" != root ] || RUN_USER=speechtranslator
+[ "$OWNER" != root ] || RUN_USER=openpew
 
 # Settings: from the running installation first, then the target folder, then next to setup.sh
 ENV_SOURCE="$DIR/.env"
@@ -100,9 +108,9 @@ if [ -z "$TRANSLATOR$MODEL" ]; then
 	TRANSLATOR="$(get_env TRANSLATOR)"
 	[ "$TRANSLATOR" != ollama ] || MODEL="$(get_env OLLAMA_MODEL)"
 fi
-if [ -z "$DOMAIN" ] && ! $LOCAL && [ -f "$CADDY_SITE" ]; then
-	DOMAIN="$(awk 'NR == 1 { print $1 }' "$CADDY_SITE")"
-fi
+for site in "$CADDY_SITE" /etc/caddy/speechtranslator.caddy; do
+	if [ -z "$DOMAIN" ] && ! $LOCAL && [ -f "$site" ]; then DOMAIN="$(awk 'NR == 1 { print $1 }' "$site")"; fi
+done
 [[ "$PORT" =~ ^[0-9]+$ ]] || die "Invalid port: $PORT"
 
 # ---------- Choices ----------
@@ -135,11 +143,11 @@ case "$TRANSLATOR" in
 esac
 
 command -v ss >/dev/null || { update_packages; apt-get install -y -qq iproute2 >/dev/null; }
-is_active speechtranslator || ! port_in_use "$PORT" ||
+is_active openpew || is_active speechtranslator || ! port_in_use "$PORT" ||
 	die "Port $PORT is in use, maybe by the old backend. Please stop it or choose another one with --port."
 
 step "This will be set up"
-echo "  Program:      $DIR, service speechtranslator on port $PORT, user $RUN_USER"
+echo "  Program:      $DIR, service openpew on port $PORT, user $RUN_USER"
 [ "$ENV_SOURCE" = "$DIR/.env" ] || echo "  Taken over:   settings and key from $ENV_SOURCE"
 if [ "$GPU_MEMORY" -gt 0 ]; then echo "  Graphics:     NVIDIA with $GPU_MEMORY MB"; else echo "  Graphics:     no NVIDIA card found"; fi
 if [ "$TRANSLATOR" = ollama ]; then echo "  Translation:  Ollama with $MODEL"; else echo "  Translation:  LibreTranslate"; fi
@@ -163,7 +171,7 @@ fi
 if [ "$DIR" != "$SOURCE" ]; then
 	[ -d "$DIR" ] || install -d -o "$OWNER" "$DIR"
 	rm -rf "${DIR:?}/app" "${DIR:?}/static" "${DIR:?}/admin"
-	for item in app static admin requirements.txt setup.sh uninstall.sh README.md; do
+	for item in app static admin requirements.txt setup.sh uninstall.sh; do
 		cp -R "$SOURCE/$item" "$DIR/"
 		chown -R "$OWNER:" "$DIR/$item"
 	done
@@ -213,6 +221,16 @@ else
 	set_env HOST 0.0.0.0
 	set_env REQUIRE_TLS false
 fi
+
+# Languages and statistics from before the renaming. Copied once more when the old service has stopped.
+take_over_data() {
+	if $OLD_NAME && [ -f /var/lib/speechtranslator/speechtranslator.db ]; then
+		install -d -m 700 "$DATA_DIR"
+		cp /var/lib/speechtranslator/speechtranslator.db "$DATA_DIR/openpew.db"
+		chown -R "$RUN_USER:" "$DATA_DIR"
+	fi
+}
+take_over_data
 
 # ---------- Admin password ----------
 
@@ -330,16 +348,16 @@ fi
 step "Starting the service"
 chown "$RUN_USER:" "$DIR/.env"
 chmod 600 "$DIR/.env"
-cat >/etc/systemd/system/speechtranslator.service <<UNIT
+cat >/etc/systemd/system/openpew.service <<UNIT
 [Unit]
-Description=SpeechTranslator
+Description=OpenPew
 Wants=network-online.target
 After=network-online.target ollama.service libretranslate.service
 
 [Service]
 User=$RUN_USER
 WorkingDirectory=$DIR
-StateDirectory=speechtranslator
+StateDirectory=openpew
 StateDirectoryMode=0700
 ExecStart=$DIR/.venv/bin/python -m app
 Environment=PYTHONUNBUFFERED=1
@@ -360,15 +378,26 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 WantedBy=multi-user.target
 UNIT
 systemctl daemon-reload
-systemctl enable -q speechtranslator
-systemctl restart speechtranslator
+systemctl enable -q openpew
+if $OLD_NAME; then
+	systemctl disable -q --now speechtranslator || true
+	take_over_data
+fi
+systemctl restart openpew
 
 ready=false
 for _ in $(seq 20); do
 	if curl -fs --noproxy '*' "http://127.0.0.1:$PORT/api/languages" >/dev/null 2>&1; then ready=true; break; fi
 	sleep 1
 done
-$ready || die "The service does not start. View the logs: journalctl -u speechtranslator -n 50"
+if ! $ready; then
+	if $OLD_NAME; then
+		systemctl disable -q --now openpew || true
+		systemctl enable -q --now speechtranslator || true
+		warn "The previous installation is running again."
+	fi
+	die "The service does not start. View the logs: journalctl -u openpew -n 50"
+fi
 
 # After a move, remove the old installation now that the new one is running
 if [ -n "$OLD_DIR" ] && [ "$OLD_DIR" != "$DIR" ]; then
@@ -383,8 +412,15 @@ if [ -n "$OLD_DIR" ] && [ "$OLD_DIR" != "$DIR" ]; then
 		rm -f "${OLD_DIR:?}/requirements.txt" "${OLD_DIR:?}/setup.sh" "${OLD_DIR:?}/uninstall.sh" "${OLD_DIR:?}/README.md"
 		rmdir --ignore-fail-on-non-empty "$OLD_DIR"
 	fi
-	[ "$RUN_USER" = speechtranslator ] || userdel speechtranslator 2>/dev/null || true
 fi
+if $OLD_NAME; then
+	rm -f /etc/systemd/system/speechtranslator.service
+	rm -rf /var/lib/speechtranslator
+	systemctl daemon-reload
+fi
+for user in speechtranslator openpew; do
+	if [ "$user" != "$RUN_USER" ] && id "$user" >/dev/null 2>&1; then userdel "$user" || true; fi
+done
 if [ -d /opt/libretranslate ]; then
 	if [ "$TRANSLATOR" = ollama ]; then
 		systemctl disable -q --now libretranslate 2>/dev/null || true
@@ -417,15 +453,17 @@ setup_caddy() {
 
 	mkdir -p /etc/caddy
 	touch "$caddyfile"
-	cp "$caddyfile" "$caddyfile.before-speechtranslator"
+	cp "$caddyfile" "$caddyfile.before-openpew"
+	sed -i '\|^import /etc/caddy/speechtranslator.caddy$|d' "$caddyfile"  # from before the renaming
 	printf '%s {\n\treverse_proxy 127.0.0.1:%s\n}\n' "$DOMAIN" "$PORT" >"$site"
 	grep -qxF "import $site" "$caddyfile" || printf '\nimport %s\n' "$site" >>"$caddyfile"
 	if ! caddy validate --config "$caddyfile" --adapter caddyfile >/dev/null 2>&1; then
-		cp "$caddyfile.before-speechtranslator" "$caddyfile"
+		cp "$caddyfile.before-openpew" "$caddyfile"
 		rm -f "${site:?}"
 		warn "Caddy rejected the change, $DOMAIN is probably already configured there. The old file has been restored."
 		return
 	fi
+	rm -f /etc/caddy/speechtranslator.caddy /etc/caddy/Caddyfile.before-speechtranslator
 	if ! systemctl enable -q --now caddy || ! systemctl reload caddy; then
 		warn "Caddy does not start, the site is not reachable over HTTPS yet. View the logs: journalctl -u caddy -n 50"
 		return
@@ -452,13 +490,13 @@ echo "Website and address for FreeShow:  $ADDRESS"
 echo "Admin page:                        $ADDRESS/admin"
 if [ -n "$GENERATED_PASSWORD" ]; then echo "Admin password (shown only once):  $GENERATED_PASSWORD"; fi
 echo "Show the key for FreeShow:         sudo grep FREESHOW_KEY $DIR/.env"
-echo "Change settings:                   sudo nano $DIR/.env, then sudo systemctl restart speechtranslator"
+echo "Change settings:                   sudo nano $DIR/.env, then sudo systemctl restart openpew"
 if [ "$DIR" = "$SOURCE" ]; then
-	echo "After changing the code:           sudo systemctl restart speechtranslator"
+	echo "After changing the code:           sudo systemctl restart openpew"
 else
 	echo "After changing the code:           sudo bash setup.sh"
 fi
-echo "View the logs:                     journalctl -u speechtranslator -f"
+echo "View the logs:                     journalctl -u openpew -f"
 if [ "$TRANSLATOR" = libretranslate ]; then
 	echo "After adding languages on the admin page, run setup.sh again so their language models get downloaded."
 fi

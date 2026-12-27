@@ -1,7 +1,7 @@
-# SpeechTranslator Server
+# OpenPew
 
-Receives the live transcript from FreeShow, translates it and shows it on a website.
-Replaces `backend/` and `freeshow_bridge/`, neither is needed anymore.
+Live translation for church services. OpenPew receives the live transcript from [FreeShow](https://freeshow.app), translates it
+on your own server and shows it on a website, so everyone can read along on their phone in their own language.
 
     FreeShow (Windows) ── wss, key ──►  Server  ── wss ──►  viewers' phones
                                           └── Ollama or LibreTranslate (on the same server)
@@ -19,20 +19,23 @@ The script asks for the domain, shows what it is going to do and then sets every
 - the translator: TranslateGemma via Ollama with an NVIDIA graphics card of 4 GB or more, otherwise LibreTranslate
 - HTTPS via [Caddy](https://caddyserver.com), if you enter a domain
 
+An installation from before the project was renamed (service `speechtranslator`) is taken over with its settings, passwords,
+languages and statistics.
+
 For HTTPS, the domain must point to the server, and ports 80 and 443 must be open.
 
 ### Which folder?
 
-The script asks for it and suggests `/opt/speechtranslator`. Use `--dir` to set it directly:
+The script asks for it and suggests `/opt/openpew`. Use `--dir` to set it directly:
 
-| | `/opt/speechtranslator` or another folder | the `server` folder itself (`--dir .`) |
+| | `/opt/openpew` or another folder | the `server` folder itself (`--dir .`) |
 |---|---|---|
 | Program | is copied there, `server` can be deleted afterwards | runs directly from `server`, do not delete it |
-| After changing the code | `sudo bash setup.sh` | `sudo systemctl restart speechtranslator` |
+| After changing the code | `sudo bash setup.sh` | `sudo systemctl restart openpew` |
 
 The `.env` that counts is always the one in the chosen folder. The next time you run the script, it suggests the current folder.
 If you choose a different one, the installation moves there with its settings and key, and the old one is removed.
-The service runs as the user who owns the folder. In `/opt`, it runs as a separate user called `speechtranslator`.
+The service runs as the user who owns the folder. In `/opt`, it runs as a separate user called `openpew`.
 
 | Option | Meaning |
 |---|---|
@@ -62,16 +65,16 @@ many people were watching at the same time, but not how many different people th
 
 Forgot the password? Set a new one with `sudo bash setup.sh --admin-password`. This also ends all sessions.
 
-Languages and statistics are stored in `/var/lib/speechtranslator`, the only folder the service may write to.
+Languages and statistics are stored in `/var/lib/openpew`, the only folder the service may write to.
 
 ### Settings
 
-They are in `.env` in the chosen folder, normally `/opt/speechtranslator/.env`. After a change, run
-`sudo systemctl restart speechtranslator`. `LANGUAGES` only applies until you change the languages on the admin page.
+They are in `.env` in the chosen folder, normally `/opt/openpew/.env`. After a change, run
+`sudo systemctl restart openpew`. `LANGUAGES` only applies until you change the languages on the admin page.
 
 To try out the translation and measure how long it takes:
 
-    cd /opt/speechtranslator && sudo -u speechtranslator .venv/bin/python -m app --test "Guten Morgen!"
+    cd /opt/openpew && sudo -u openpew .venv/bin/python -m app --test "Guten Morgen!"
 
 ### Many languages
 
@@ -89,11 +92,11 @@ What matters for speed is how many languages are open at the same time.
 
 Stop only, it runs again after the machine restarts:
 
-    sudo systemctl stop speechtranslator libretranslate ollama
+    sudo systemctl stop openpew libretranslate ollama
 
 Turn off permanently without deleting anything (to turn it back on, use `enable` instead of `disable`):
 
-    sudo systemctl disable --now speechtranslator libretranslate ollama
+    sudo systemctl disable --now openpew libretranslate ollama
 
 Usually only one of the two translators is installed, so a message about the other one (`not loaded` or `does not exist`)
 is normal. Leave out `ollama` if you still need it for something else.
@@ -169,11 +172,12 @@ If `FreeShow.exe` is not found, enter its path in `config.json` under `freeshow_
 | `server/app/translation.py` | translation |
 | `server/app/hub.py` | history (last 200 sentences), on-demand translation and distribution to viewers |
 | `server/app/languages.py` | known languages and which ones viewers can choose |
-| `server/app/admin.py`, `app/auth.py` | admin page, password and sessions |
+| `server/app/admin.py`, `server/app/auth.py` | admin page, password and sessions |
 | `server/app/store.py` | languages chosen on the admin page and statistics (SQLite) |
 | `server/app/config.py` | settings from `.env` |
 | `server/static/`, `server/admin/` | website and admin page |
+| `windows/` | connects FreeShow on the Windows PC to the server |
 
-Tests: `.venv/bin/pip install pytest && .venv/bin/python -m pytest`
+Tests, in the `server` folder: `.venv/bin/pip install pytest && .venv/bin/python -m pytest`
 
-The texts on the website (`static/`) and the admin page (`admin/`) are not in English on purpose.
+The texts on the website (`server/static/`) and the admin page (`server/admin/`) are not in English on purpose.

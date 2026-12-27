@@ -8,7 +8,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-FILE_NAME = "speechtranslator.db"
+FILE_NAME = "openpew.db"
 KEEP_DAYS = 400
 EVENT_GAP = 45  # minutes without speech after which a new event starts
 MIN_EVENT = 5  # shorter ones are most likely technical tests

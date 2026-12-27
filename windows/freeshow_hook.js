@@ -1,16 +1,16 @@
-// Runs inside FreeShow and sends the transcript to the SpeechTranslator server.
+// Runs inside FreeShow and sends the transcript to the OpenPew server.
 // Injected by start.ps1 on startup, which replaces __CONFIG__ with {run, url, key}.
 (() => {
 	const config = __CONFIG__
 	if (!window.api || !window.api.receive || document.readyState !== "complete") return "not-ready"
 
-	const old = window.__speechTranslator
+	const old = window.__openPew
 	if (old && old.run === config.run) return old.state
 	if (old) old.stop()
 
 	const MAX_AGE = 60000 // discard text if the server was unreachable for this long
 	const bridge = { run: config.run, state: "connecting", stop }
-	window.__speechTranslator = bridge
+	window.__openPew = bridge
 
 	let socket = null
 	let stopped = false
@@ -91,7 +91,7 @@
 		// interim: preliminary text that may still change. music: markers such as "[MUSIC PLAYING]"
 		if (msg.channel !== "AI_TRANSCRIPT" || data.interim) return
 		if (data.text && !data.music) send({ type: "text", text: data.text, glue: !!data.glue })
-	}, "speechtranslator_bridge")
+	}, "openpew")
 
 	connect()
 	return bridge.state
