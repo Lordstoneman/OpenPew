@@ -134,5 +134,5 @@ step "Done"
 if [ -d "$INSTALL_DIR" ] && $COPIED; then echo "$INSTALL_DIR still contains other files, they were not touched."; fi
 if [ -f "$DIR/app/main.py" ]; then echo "Only the source code in $DIR is left. You can delete that folder now."; fi
 echo "General packages such as python3-venv and curl were not removed."
-echo "On the Windows PC, delete the windows folder and start FreeShow normally again."
+echo "On the PC with FreeShow, delete the freeshow_addon folder and start FreeShow normally again."
 if command -v ufw >/dev/null; then echo "To find firewall rules you added yourself: sudo ufw status numbered"; fi

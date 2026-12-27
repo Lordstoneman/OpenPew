@@ -1,5 +1,5 @@
 // Runs inside FreeShow and sends the transcript to the OpenPew server.
-// Injected by start.ps1 on startup, which replaces __CONFIG__ with {run, url, key}.
+// Injected on startup by windows/start.ps1 or mac-linux/connect.js, which replace __CONFIG__ with {run, url, key}.
 (() => {
 	const config = __CONFIG__
 	if (!window.api || !window.api.receive || document.readyState !== "complete") return "not-ready"

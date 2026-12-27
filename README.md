@@ -3,7 +3,7 @@
 Live translation for church services. OpenPew receives the live transcript from [FreeShow](https://freeshow.app), translates it
 on your own server and shows it on a website, so everyone can read along on their phone in their own language.
 
-    FreeShow (Windows) ── wss, key ──►  Server  ── wss ──►  viewers' phones
+    FreeShow (your PC) ── wss, key ──►  Server  ── wss ──►  viewers' phones
                                           └── Ollama or LibreTranslate (on the same server)
 
 ## Setting up the server
@@ -133,26 +133,44 @@ If the proxy runs on a different machine, add its IP address to `.env` as `TRUST
 
 Ollama or LibreTranslate must already be running.
 
-## Windows PC with FreeShow
+## PC with FreeShow
 
-1. Copy the `windows` folder to the PC.
-2. In FreeShow's AI settings, turn on AI, download the transcription model and select the microphone.
-3. Close FreeShow completely and from now on start it with `FreeShow mit Uebersetzung.bat`. The first time, it asks for the
-   server address and the `FREESHOW_KEY`.
+Copy the `freeshow_addon` folder to the PC. In FreeShow's AI settings, turn on AI, download the transcription model and select
+the microphone. Then connect FreeShow to the server:
+
+### Windows
+
+Close FreeShow completely and from now on start it with `FreeShow mit Uebersetzung.bat` in `freeshow_addon/windows`.
+The first time, it asks for the server address and the `FREESHOW_KEY`.
 
 To start it from the taskbar, double-click `Create Shortcut.bat` once. This builds a small program called
 `FreeShow mit Uebersetzung.exe`, which runs `start.ps1`, and puts shortcuts to it on the desktop and in the start menu.
-To pin it, start it and right-click its icon in the taskbar while the small window is open. To use your own icon, replace `icon.ico` and run it again. Also run it again if you move the folder.
+To pin it (or drop it) on the taskbar, start it and right-click its icon in the taskbar while the small window is open. Run it again if you move the folder.
 
 The window sets up the connection and then closes. If FreeShow does not reconnect after a crash, run the .bat again.
 If `FreeShow.exe` is not found, enter its path in `config.json` under `freeshow_path` (write `\` as `\\`).
+
+### macOS and Linux
+
+Close FreeShow completely and from now on start it in a terminal with:
+
+    bash freeshow_addon/mac-linux/start.sh
+
+The first time, it asks for the server address and the `FREESHOW_KEY`. Nothing else has to be installed, but FreeShow must be
+up to date. If FreeShow is not found, for example because the AppImage is in an unusual folder, pass its path once:
+`bash start.sh /path/to/FreeShow.AppImage`
+
+To start it with a click, run `bash create-shortcut.sh` once. On macOS this creates the app `FreeShow mit Übersetzung` in the
+`Applications` folder of your home folder, which you can drag to the Dock. On Linux it creates an entry in the application menu.
+Run it again if you move the folder.
 
 ## Security
 
 - **Login:** The server sends FreeShow a random number, and FreeShow replies with its HMAC. The key is never sent over the network.
 - **Encryption:** With `REQUIRE_TLS=true`, FreeShow is rejected without HTTPS. `--local` turns this off: the key is still
   never sent, but someone on the same network could read or change the text.
-- **Key:** On the server it is stored in `.env` (readable only by its owner), on the Windows PC it is stored encrypted.
+- **Key:** On the server it is stored in `.env` (readable only by its owner), on a Windows PC it is stored encrypted,
+  on macOS and Linux in `config.json`, readable only by the user.
   To change it, edit the value in `.env`, restart the server and delete `config.json` on the PC.
 - **Admin page:** The password is only stored as a scrypt hash. After 5 wrong attempts an address is blocked for 15 minutes.
   The session cookie cannot be read by scripts, is not sent by other websites and expires after 12 hours. With `REQUIRE_TLS=true`
@@ -176,7 +194,9 @@ If `FreeShow.exe` is not found, enter its path in `config.json` under `freeshow_
 | `server/app/store.py` | languages chosen on the admin page and statistics (SQLite) |
 | `server/app/config.py` | settings from `.env` |
 | `server/static/`, `server/admin/` | website and admin page |
-| `windows/` | connects FreeShow on the Windows PC to the server |
+| `freeshow_addon/windows/` | connects FreeShow on Windows to the server |
+| `freeshow_addon/windows/freeshow_hook.js` | runs inside FreeShow and sends the transcript, used on all systems |
+| `freeshow_addon/mac-linux/` | connects FreeShow on macOS and Linux to the server |
 
 Tests, in the `server` folder: `.venv/bin/pip install pytest && .venv/bin/python -m pytest`
 

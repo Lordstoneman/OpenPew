@@ -5,6 +5,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
-windows/config.json
+config.json
 data/
-windows/*.exe
+freeshow_addon/windows/*.exe
