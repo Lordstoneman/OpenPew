@@ -1,0 +1,9 @@
+.env
+.env.old
+.installed
+.libretranslate/
+.venv/
+__pycache__/
+.pytest_cache/
+windows/config.json
+data/

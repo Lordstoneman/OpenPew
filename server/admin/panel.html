@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Admin – Live-Übersetzung</title>
+	<link rel="icon" href="/static/logo.svg">
+	<link rel="stylesheet" href="/admin/admin.css">
+	<script src="/admin/panel.js" defer></script>
+</head>
+<body>
+	<main>
+		<header>
+			<a href="/" title="Zur Webseite" aria-label="Zur Webseite"><img class="logo" src="/static/logo.svg" alt=""></a>
+			<h1>Admin</h1>
+			<button id="logout" type="button">Abmelden</button>
+		</header>
+		<p id="message" class="notice" role="alert" hidden></p>
+
+		<section class="card">
+			<div class="switch-row">
+				<div>
+					<h2>Übersetzung</h2>
+					<p id="enabled-text" class="muted"></p>
+				</div>
+				<button id="enabled" class="switch" type="button" role="switch" aria-label="Übersetzung"><span></span></button>
+			</div>
+			<dl class="tiles">
+				<div><dt>Zuschauer jetzt</dt><dd id="viewers">–</dd></div>
+				<div><dt>FreeShow</dt><dd id="freeshow">–</dd></div>
+				<div><dt>Übersetzer</dt><dd id="translator">–</dd></div>
+			</dl>
+			<p class="muted">Letzter Satz: <span id="last-sentence">–</span></p>
+			<button id="clear" type="button">Text auf allen Seiten leeren</button>
+		</section>
+
+		<section class="card">
+			<h2>Sprachen</h2>
+			<p class="muted">In dieser Reihenfolge erscheinen sie auf der Startseite. Zum Verschieben am Griff ziehen.</p>
+			<ol id="languages"></ol>
+			<form id="add-form" class="row">
+				<select id="add" aria-label="Sprache hinzufügen"></select>
+				<button class="primary" type="submit">Hinzufügen</button>
+			</form>
+			<p id="not-installed" class="notice" hidden>Für markierte Sprachen fehlt noch das Sprachmodell, sie erscheinen deshalb nicht auf der Webseite. Starte auf dem Server einmal <code>sudo bash setup.sh</code>.</p>
+		</section>
+
+		<section class="card">
+			<div class="switch-row">
+				<h2>Statistik</h2>
+				<select id="days" aria-label="Zeitraum">
+					<option value="30">30 Tage</option>
+					<option value="90" selected>90 Tage</option>
+					<option value="365">1 Jahr</option>
+				</select>
+			</div>
+			<p id="no-events" class="muted" hidden>In diesem Zeitraum wurde noch nichts übersetzt.</p>
+			<div id="statistics" hidden>
+				<dl class="tiles">
+					<div><dt>Veranstaltungen</dt><dd id="event-count"></dd></div>
+					<div><dt>Meiste gleichzeitig</dt><dd id="event-peak"></dd></div>
+					<div><dt>Höchstwert im Schnitt</dt><dd id="event-average"></dd></div>
+				</dl>
+
+				<h3>Gehörte Stunden pro Sprache</h3>
+				<div id="language-bars"></div>
+
+				<h3>Veranstaltungen</h3>
+				<p class="muted small">Alles unter 5 Minuten zählt als Test und fehlt hier.</p>
+				<div class="table-scroll limited">
+					<table>
+						<thead><tr><th>Datum</th><th>Uhrzeit</th><th>Meiste</th><th>Ø</th><th>Sätze</th><th>Fehler</th></tr></thead>
+						<tbody id="events"></tbody>
+					</table>
+				</div>
+
+				<div id="event-detail" hidden>
+					<h3 id="event-title"></h3>
+					<p class="muted">Zuschauer gleichzeitig, pro Minute</p>
+					<div id="chart"></div>
+					<div class="table-scroll">
+						<table>
+							<thead><tr><th>Sprache</th><th>Meiste gleichzeitig</th><th>Gehört</th></tr></thead>
+							<tbody id="event-languages"></tbody>
+						</table>
+					</div>
+					<p id="event-quality" class="muted"></p>
+				</div>
+			</div>
+			<p class="muted small">Gezählt werden nur geöffnete Seiten pro Minute, ohne Namen, IP-Adressen oder Cookies. Wie viele verschiedene Personen es waren, lässt sich daraus nicht ablesen.</p>
+		</section>
+	</main>
+</body>
+</html>
